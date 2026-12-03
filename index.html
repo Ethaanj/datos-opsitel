@@ -17,6 +17,12 @@
       --teal: #14b8a6;
       --lime: #84cc16;
       --orange: #f97316;
+      --up-bg: rgba(16, 185, 129, 0.16);
+      --up-fg: #6ee7b7;
+      --up-bd: rgba(16, 185, 129, 0.35);
+      --dn-bg: rgba(244, 63, 94, 0.16);
+      --dn-fg: #fda4af;
+      --dn-bd: rgba(244, 63, 94, 0.35);
     }
     * { box-sizing: border-box; }
     body {
@@ -129,9 +135,8 @@
       font-size: 12px;
       color: var(--muted);
       display: flex;
-      justify-content: space-between;
+      justify-content: flex-end;
       align-items: center;
-      gap: 8px;
     }
     .link-btn {
       background: none;
@@ -242,8 +247,30 @@
     .kpi:hover { border-color: rgba(16, 185, 129, 0.55); transform: translateY(-2px); }
     .kpi.selected { border-color: var(--gold); box-shadow: 0 0 0 1px rgba(234, 179, 8, 0.35); }
     .kpi small { color: var(--muted); font-size: 12px; }
-    .kpi strong { display: block; font-size: 25px; margin: 7px 0 3px; font-variant-numeric: tabular-nums; }
-    .kpi span { font-size: 11px; color: var(--emerald); }
+    .kpi strong { display: block; font-size: 25px; margin: 7px 0 6px; font-variant-numeric: tabular-nums; }
+    .kpi-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+    .kpi-foot > span:first-child { font-size: 11px; color: var(--muted); }
+
+    .delta-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-variant-numeric: tabular-nums;
+    }
+    .delta-up {
+      background: var(--up-bg);
+      color: var(--up-fg);
+      border: 1px solid var(--up-bd);
+    }
+    .delta-dn {
+      background: var(--dn-bg);
+      color: var(--dn-fg);
+      border: 1px solid var(--dn-bd);
+    }
 
     .filters {
       display: flex;
@@ -358,7 +385,6 @@
       </div>
       <button class="btn btn-primary" type="submit">Entrar al panel</button>
       <div class="demo-creds">
-        <span>Activo: <strong>admin</strong> / <strong>osiptel2026</strong></span>
         <button type="button" class="link-btn" id="switchAnalista">Cambiar a analista</button>
       </div>
     </form>
@@ -471,7 +497,14 @@
       }
 
       document.getElementById("switchAnalista").addEventListener("click", function () {
-        setCreds("analista", "datos123");
+        const cur = document.getElementById("userInput").value.trim();
+        if (cur === "analista") {
+          setCreds("admin", "osiptel2026");
+          this.textContent = "Cambiar a analista";
+        } else {
+          setCreds("analista", "datos123");
+          this.textContent = "Cambiar a admin";
+        }
       });
 
       document.getElementById("loginForm").addEventListener("submit", function (e) {
@@ -493,6 +526,7 @@
         document.getElementById("appView").classList.add("hidden");
         document.getElementById("loginView").classList.remove("hidden");
         setCreds("admin", "osiptel2026");
+        document.getElementById("switchAnalista").textContent = "Cambiar a analista";
       });
 
       function stopSim() {
@@ -506,7 +540,7 @@
           stopSim();
         } else {
           simTimer = setInterval(function () {
-            simMultiplier = Number((0.92 + Math.random() * 0.22).toFixed(2));
+            simMultiplier = Number((0.90 + Math.random() * 0.24).toFixed(2));
             renderView();
           }, 1800);
         }
@@ -515,6 +549,27 @@
 
       function scaleVal(v) {
         return (Number(v) || 0) * simMultiplier;
+      }
+
+      function deltaBadge(pct) {
+        const num = Number(pct) || 0;
+        const isUp = num >= 0;
+        const sign = isUp ? "↑ +" : "↓ ";
+        return `<span class="delta-pill ${isUp ? "delta-up" : "delta-dn"}">${sign}${Math.abs(num).toFixed(1)}%</span>`;
+      }
+
+      function kpiCard(opts) {
+        const sel = opts.selected ? "selected" : "";
+        const dataAttr = opts.m ? `data-m="${opts.m}"` : "";
+        return `
+          <div class="kpi ${sel}" ${dataAttr}>
+            <small>${opts.label}</small>
+            <strong>${opts.value}</strong>
+            <div class="kpi-foot">
+              <span>${opts.sub}</span>
+              ${deltaBadge(opts.delta)}
+            </div>
+          </div>`;
       }
 
       function svgBarChart(title, subtitle, items, colorA, colorB) {
@@ -663,6 +718,12 @@
         const totAlt = baseAltas.reduce((a, r) => a + scaleVal(r.cantidad), 0);
         const totRec = baseReclamos.reduce((a, r) => a + scaleVal(r.cantidad), 0);
 
+        const simShift = (simMultiplier - 1) * 100;
+        const dRob = 6.3 + simShift;
+        const dCov = -2.4 + simShift * 0.6;
+        const dAlt = 8.1 + simShift * 0.8;
+        const dRec = -4.5 + simShift * 0.9;
+
         const seriesMap = {
           robos: {
             title: "Robos por año", sub: "Suma mensual",
@@ -690,10 +751,10 @@
         document.getElementById("workspace").innerHTML = `
           ${headerControls("Centro de Monitoreo Dinámico", "Haz clic en una tarjeta KPI para cambiar el gráfico principal")}
           <div class="kpi-grid">
-            <div class="kpi ${resumenMetric === "robos" ? "selected" : ""}" data-m="robos"><small>Equipos robados</small><strong>${fmt(totRob)}</strong><span>${baseRobos.length} meses</span></div>
-            <div class="kpi ${resumenMetric === "cobertura" ? "selected" : ""}" data-m="cobertura"><small>Cobertura 2023</small><strong>${fmt(totCov23)}</strong><span>Registros oficiales</span></div>
-            <div class="kpi ${resumenMetric === "altas" ? "selected" : ""}" data-m="altas"><small>Altas móviles</small><strong>${fmt(totAlt)}</strong><span>2021–2023</span></div>
-            <div class="kpi ${resumenMetric === "reclamos" ? "selected" : ""}" data-m="reclamos"><small>Reclamos</small><strong>${fmt(totRec)}</strong><span>2021–2023</span></div>
+            ${kpiCard({ m: "robos", selected: resumenMetric === "robos", label: "Equipos robados", value: fmt(totRob), sub: `${baseRobos.length} meses`, delta: dRob })}
+            ${kpiCard({ m: "cobertura", selected: resumenMetric === "cobertura", label: "Cobertura 2023", value: fmt(totCov23), sub: "Registros oficiales", delta: dCov })}
+            ${kpiCard({ m: "altas", selected: resumenMetric === "altas", label: "Altas móviles", value: fmt(totAlt), sub: "2021–2023", delta: dAlt })}
+            ${kpiCard({ m: "reclamos", selected: resumenMetric === "reclamos", label: "Reclamos", value: fmt(totRec), sub: "2021–2023", delta: dRec })}
           </div>
           <div class="charts-2">
             ${svgBarChart(cur.title, cur.sub, cur.items, cur.c1, cur.c2)}
@@ -728,10 +789,11 @@
           const q = document.getElementById("fQ").value;
           const rows = baseRobos.filter(r => y === "Todos" || String(r.anio) === y);
           const total = rows.reduce((a, r) => a + scaleVal(r.cantidad), 0);
+          const simShift = (simMultiplier - 1) * 100;
           document.getElementById("subOut").innerHTML = `
             <div class="kpi-grid">
-              <div class="kpi"><small>Total robos</small><strong>${fmt(total)}</strong><span>Filtro actual</span></div>
-              <div class="kpi"><small>Promedio mensual</small><strong>${fmt(rows.length ? total / rows.length : 0)}</strong><span>${rows.length} meses</span></div>
+              ${kpiCard({ label: "Total robos", value: fmt(total), sub: "Filtro actual", delta: 6.3 + simShift })}
+              ${kpiCard({ label: "Promedio mensual", value: fmt(rows.length ? total / rows.length : 0), sub: `${rows.length} meses`, delta: -1.8 + simShift * 0.7 })}
             </div>
             <div class="charts-2">
               ${svgBarChart("Robos por mes (Top 6)", "Filtro actual", topMap(rows, r => MESES[Number(r.mes)] || r.mes, "cantidad", 6), "#10b981", "#059669")}
@@ -772,11 +834,12 @@
         const paint = function () {
           const y = document.getElementById("fAnio").value, op = document.getElementById("fOp").value, dep = document.getElementById("fDep").value, q = document.getElementById("fQ").value;
           const rows = baseCob.filter(r => (y === "Todos" || String(r.anio) === y) && (op === "Todos" || r.empresa_operadora === op) && (dep === "Todos" || r.deptoNorm === dep));
+          const simShift = (simMultiplier - 1) * 100;
           document.getElementById("subOut").innerHTML = `
             <div class="kpi-grid">
-              <div class="kpi"><small>Registros</small><strong>${fmt(rows.reduce((a, r) => a + scaleVal(r.registros), 0))}</strong><span>Filtro actual</span></div>
-              <div class="kpi"><small>Con 4G</small><strong>${fmt(rows.reduce((a, r) => a + scaleVal(r.g4), 0))}</strong><span>Declarado</span></div>
-              <div class="kpi"><small>Con 5G</small><strong>${fmt(rows.reduce((a, r) => a + scaleVal(r.g5), 0))}</strong><span>Declarado</span></div>
+              ${kpiCard({ label: "Registros", value: fmt(rows.reduce((a, r) => a + scaleVal(r.registros), 0)), sub: "Filtro actual", delta: 4.2 + simShift })}
+              ${kpiCard({ label: "Con 4G", value: fmt(rows.reduce((a, r) => a + scaleVal(r.g4), 0)), sub: "Declarado", delta: 5.4 + simShift * 0.8 })}
+              ${kpiCard({ label: "Con 5G", value: fmt(rows.reduce((a, r) => a + scaleVal(r.g5), 0)), sub: "Declarado", delta: -3.1 + simShift * 1.1 })}
             </div>
             <div class="charts-2">
               ${svgBarChart("Registros por tecnología", "Filtro actual", ["g2", "g3", "g4", "g5"].map((g, i) => ({ label: ["2G", "3G", "4G", "5G"][i], val: rows.reduce((a, r) => a + scaleVal(r[g]), 0) })), "#14b8a6", "#10b981")}
@@ -815,14 +878,15 @@
         const paint = function () {
           const y = document.getElementById("fAnio").value, op = document.getElementById("fOp").value, mod = document.getElementById("fMod").value, q = document.getElementById("fQ").value;
           const rows = baseAltas.filter(r => (y === "Todos" || String(r.anio) === y) && (op === "Todos" || r.empresa_operadora === op) && (mod === "Todos" || r.modalidad_contractual === mod));
+          const simShift = (simMultiplier - 1) * 100;
           document.getElementById("subOut").innerHTML = `
             <div class="kpi-grid">
-              <div class="kpi"><small>Total altas</small><strong>${fmt(rows.reduce((a, r) => a + scaleVal(r.cantidad), 0))}</strong><span>Filtro actual</span></div>
-              <div class="kpi"><small>Operadoras</small><strong>${new Set(rows.map(r => r.empresa_operadora)).size}</strong><span>En selección</span></div>
+              ${kpiCard({ label: "Total altas", value: fmt(rows.reduce((a, r) => a + scaleVal(r.cantidad), 0)), sub: "Filtro actual", delta: 7.6 + simShift })}
+              ${kpiCard({ label: "Operadoras", value: new Set(rows.map(r => r.empresa_operadora)).size, sub: "En selección", delta: -1.2 + simShift * 0.5 })}
             </div>
             <div class="charts-2">
-              ${svgBarChart("Altas por operadora", "Top 6", topMap(rows, r => r.empresa_operadora, "cantidad", 6), "#10b981", "#14b8a6")}
-              ${svgBarChart("Altas por modalidad", "Filtro actual", topMap(rows, r => r.modalidad_contractual, "cantidad", 5), "#eab308", "#84cc16")}
+              ${svgBarChart("Altas por operadora", "Top 6", topMap(rows, r => r.empresa_operadora, "cantidad", 6), "#eab308", "#ca8a04")}
+              ${svgBarChart("Altas por modalidad", "Filtro actual", topMap(rows, r => r.modalidad_contractual, "cantidad", 5), "#10b981", "#059669")}
             </div>
             ${renderTableBlock(rows, cols, q, "osiptel_altas.csv", paint)}
           `;
@@ -856,14 +920,15 @@
         const paint = function () {
           const y = document.getElementById("fAnio").value, op = document.getElementById("fOp").value, dep = document.getElementById("fDep").value, q = document.getElementById("fQ").value;
           const rows = baseReclamos.filter(r => (y === "Todos" || String(r.anio) === y) && (op === "Todos" || r.empresa_operadora === op) && (dep === "Todos" || r.deptoNorm === dep));
+          const simShift = (simMultiplier - 1) * 100;
           document.getElementById("subOut").innerHTML = `
             <div class="kpi-grid">
-              <div class="kpi"><small>Total reclamos</small><strong>${fmt(rows.reduce((a, r) => a + scaleVal(r.cantidad), 0))}</strong><span>Filtro actual</span></div>
-              <div class="kpi"><small>Servicios</small><strong>${new Set(rows.map(r => r.servicio_involucrado)).size}</strong><span>Categorías</span></div>
+              ${kpiCard({ label: "Total reclamos", value: fmt(rows.reduce((a, r) => a + scaleVal(r.cantidad), 0)), sub: "Filtro actual", delta: -5.2 + simShift })}
+              ${kpiCard({ label: "Servicios", value: new Set(rows.map(r => r.servicio_involucrado)).size, sub: "Categorías", delta: 2.0 + simShift * 0.5 })}
             </div>
             <div class="charts-2">
               ${svgBarChart("Top servicios", "Por reclamos", topMap(rows, r => r.servicio_involucrado, "cantidad", 6), "#eab308", "#10b981")}
-              ${svgBarChart("Top operadoras", "Por reclamos", topMap(rows, r => r.empresa_operadora, "cantidad", 6), "#14b8a6", "#84cc16")}
+              ${svgBarChart("Top operadoras", "Por reclamos", topMap(rows, r => r.empresa_operadora, "cantidad", 6), "#14b8a6", "#0d9488")}
             </div>
             ${renderTableBlock(rows, cols, q, "osiptel_reclamos.csv", paint)}
           `;
